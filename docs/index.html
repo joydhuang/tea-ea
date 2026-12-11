@@ -117,10 +117,10 @@
       <a class="btn" href="#notebooks">Read the notebooks</a>
     </div>
     <div class="stats">
-      <div class="stat"><b>1,563</b><span>cleaned tea records from GBIF</span></div>
+      <div class="stat"><b>1,563</b><span>cleaned tea records from GBIF (Global Biodiversity Information Facility)</span></div>
       <div class="stat"><b>33</b><span>soil, climate and terrain predictors</span></div>
-      <div class="stat"><b>6</b><span>learner types searched by the EA</span></div>
-      <div class="stat"><b>0.85</b><span>AUC on East Africa, a region never seen in training</span></div>
+      <div class="stat"><b>6</b><span>learner types searched by the evolutionary algorithm (EA)</span></div>
+      <div class="stat"><b>0.85</b><span>AUC (Area Under the Receiver Operating Characteristic Curve) on East Africa, a region never seen in training</span></div>
     </div>
   </div>
 </header>
@@ -158,16 +158,16 @@
   </div>
   <div class="genome"><span>learner (6 types)</span><span>4 hyperparameter genes</span><span>33-bit feature mask</span></div>
   <div class="prose">
-    <p><b>NSGA-II</b>, a multi-objective EA, evolves a population of these genomes toward two goals at
+    <p><b>NSGA-II</b> (Non-dominated Sorting Genetic Algorithm II), a multi-objective EA, evolves a population of these genomes toward two goals at
       once: maximize spatially cross-validated AUC, and minimize the number of variables. The result
       is a <em>Pareto front</em> of accurate, simple models instead of a single winner.</p>
   </div>
   <div class="pipeline">
     <div class="step"><b>Data</b>GBIF tea records, WorldClim climate, SoilGrids soil, elevation</div>
     <div class="step"><b>Clean</b>Filter bad coordinates, thin to 1 record per 5 km, sample background points</div>
-    <div class="step core"><b>Evolve</b>NSGA-II searches learner + hyperparameters + variables on spatial-CV folds</div>
-    <div class="step"><b>Explain</b>SHAP, permutation importance, EA selection frequency</div>
-    <div class="step"><b>Map</b>Suitability, variety, extrapolation (MESS) and limiting factors</div>
+    <div class="step core"><b>Evolve</b>NSGA-II searches learner + hyperparameters + variables on spatial cross-validation (CV) folds</div>
+    <div class="step"><b>Explain</b>SHAP (SHapley Additive exPlanations), permutation importance, EA selection frequency</div>
+    <div class="step"><b>Map</b>Suitability, variety, extrapolation (MESS: Multivariate Environmental Similarity Surface) and limiting factors</div>
   </div>
   <div class="callout prose">
     <p><b>Why spatial cross-validation?</b> Nearby points are near-duplicates, so ordinary random CV
@@ -182,7 +182,7 @@
     <span class="num">03 · Model selection</span>
     <h2>NSGA-II matches the accuracy of other search methods with fewer variables</h2>
     <p>Each search method had the same budget of model evaluations. All of them converge to similar
-      accuracy, and gradient boosting (LightGBM) wins almost every time. NSGA-II's advantage is
+      accuracy, and gradient boosting (LightGBM, Light Gradient-Boosting Machine) wins almost every time. NSGA-II's advantage is
       <b>parsimony</b>: its fronts reach the same AUC with fewer variables, and the model chosen at the
       knee of the front uses 15 of 33.</p>
   </div>
@@ -192,13 +192,13 @@
       the simplest NSGA-II model within 0.005 AUC of the best.</figcaption>
   </figure>
   <div class="tablewrap"><table>
-    <thead><tr><th>Method</th><th>Best spatial-CV AUC</th><th>TSS</th><th>Features in best model</th></tr></thead>
+    <thead><tr><th>Method</th><th>Best spatial-CV AUC</th><th>TSS (true skill statistic)</th><th>Features in best model</th></tr></thead>
     <tbody>
-      <tr><td>GA (AUC only)</td><td>0.827 ± 0.006</td><td>0.52</td><td>26</td></tr>
+      <tr><td>Genetic algorithm, GA (AUC only)</td><td>0.827 ± 0.006</td><td>0.52</td><td>26</td></tr>
       <tr><td>Grid search (all features)</td><td>0.826 ± 0.003</td><td>0.53</td><td>33</td></tr>
       <tr class="hl"><td>NSGA-II (this project)</td><td>0.824 ± 0.006</td><td>0.52</td><td>21.5</td></tr>
       <tr><td>Random search</td><td>0.822 ± 0.003</td><td>0.51</td><td>24.5</td></tr>
-      <tr><td>Bayesian optimization (Optuna TPE)</td><td>0.821 ± 0.000</td><td>0.52</td><td>22</td></tr>
+      <tr><td>Bayesian optimization (Optuna TPE: Tree-structured Parzen Estimator)</td><td>0.821 ± 0.000</td><td>0.52</td><td>22</td></tr>
       <tr><td>Default random forest</td><td>0.819</td><td>0.52</td><td>33</td></tr>
     </tbody>
   </table></div>
@@ -269,7 +269,7 @@
     </figure>
     <figure>
       <img src="figures/05_niche_overlap.png" alt="Niche overlap in environmental PCA space" loading="lazy">
-      <figcaption>Niche occupancy in environmental (PCA) space and the equivalency test.</figcaption>
+      <figcaption>Niche occupancy in environmental (principal component analysis, PCA) space and the equivalency test.</figcaption>
     </figure>
   </div>
   <p class="note prose">India has only about 50 usable records after cleaning, so the India-side results are indicative.</p>
