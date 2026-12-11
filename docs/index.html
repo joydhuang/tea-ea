@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tea-EA · Where can tea grow?</title>
+<meta name="description" content="Evolutionary model selection (NSGA-II) for predicting tea-growing suitability from soil and climate, with a China vs India comparison and maps of under-used farming regions.">
+<style>
+  :root {
+    --ink: #191919; --ink2: #5f5f5f; --rule: #e4e2dc; --page: #fbfaf7; --card: #ffffff;
+    --accent: #2f7d4f; --accent-soft: #e8f2ea; --blue: #257de0; --orange: #f47230;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.65 var(--sans); }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  .prose { max-width: 700px; }
+
+  header.hero { padding: 72px 0 40px; border-bottom: 1px solid var(--rule); }
+  .eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(36px, 5.5vw, 56px); line-height: 1.08; margin: 12px 0 18px; letter-spacing: -.01em; }
+  .lede { font-size: 20px; color: var(--ink2); max-width: 720px; margin: 0 0 28px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 500; }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin: 40px 0 0; }
+  .stat { background: var(--card); padding: 18px 20px; }
+  .stat b { display: block; font-family: var(--serif); font-size: 32px; font-weight: 600; line-height: 1.1; }
+  .stat span { font-size: 14px; color: var(--ink2); }
+
+  nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(251,250,247,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); }
+  nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; padding-top: 12px; padding-bottom: 12px; font-size: 14px; white-space: nowrap; }
+  nav.toc a { color: var(--ink2); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+
+  section { padding: 56px 0 8px; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  .num { color: var(--accent); font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: .06em; display: block; margin-bottom: 6px; }
+  h3 { font-size: 18px; margin: 28px 0 6px; }
+  p { margin: 0 0 16px; }
+
+  figure { margin: 26px 0 30px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 14px; color: var(--ink2); margin-top: 10px; line-height: 1.5; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid2 figure { margin: 0; }
+
+  .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 26px 0 10px; counter-reset: step; }
+  .step { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 14px 12px; font-size: 14px; line-height: 1.45; position: relative; }
+  .step::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .step b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .step.core { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+  .genome { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 14px; display: flex; flex-wrap: wrap; gap: 0; margin: 14px 0 20px; border-radius: 8px; overflow: hidden; border: 1px solid var(--rule); width: fit-content; max-width: 100%; }
+  .genome span { padding: 8px 14px; background: var(--card); border-right: 1px solid var(--rule); }
+  .genome span:last-child { border-right: 0; }
+  .genome span:nth-child(1) { background: #eef4fd; } .genome span:nth-child(2) { background: #fdf0e8; } .genome span:nth-child(3) { background: var(--accent-soft); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 18px 0 8px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 9px 14px; text-align: right; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 13px; font-weight: 600; color: var(--ink2); background: #f6f5f1; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  tr.hl td { background: var(--accent-soft); font-weight: 600; }
+  .note { font-size: 14px; color: var(--ink2); }
+
+  .callout { background: var(--card); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 16px 20px; margin: 22px 0; border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .callout p:last-child { margin: 0; }
+
+  .matrix { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; max-width: 420px; font-size: 15px; margin: 16px 0 20px; }
+  .matrix div { padding: 12px; border-radius: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+  .matrix .h { color: var(--ink2); font-size: 13px; padding: 6px; align-self: end; }
+  .matrix .r { text-align: left; color: var(--ink2); font-size: 13px; align-self: center; }
+  .matrix .c { color: #fff; font-weight: 600; font-size: 18px; }
+
+  ul.limits { padding-left: 20px; } ul.limits li { margin-bottom: 8px; }
+  .nbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
+  .nb { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); }
+  .nb:hover { border-color: var(--accent); }
+  .nb b { display: block; font-size: 15px; } .nb span { font-size: 13px; color: var(--ink2); }
+
+  footer { margin-top: 64px; padding: 28px 0 48px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink2); }
+
+  @media (max-width: 820px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .pipeline { grid-template-columns: 1fr 1fr; }
+    .grid2, .nbs { grid-template-columns: 1fr; }
+    body { font-size: 16px; }
+  }
+  @media (max-width: 520px) {
+    .stats, .pipeline { grid-template-columns: 1fr; }
+    .wrap { padding: 0 16px; }
+    .lede { font-size: 18px; }
+    .matrix { grid-template-columns: auto 1fr 1fr; font-size: 13px; }
+  }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Machine learning · Evolutionary computation · Agriculture</div>
+    <h1>Where can tea grow?</h1>
+    <p class="lede">An evolutionary algorithm searches for the best model of where tea
+      (<em>Camellia sinensis</em>) can be grown from soil and climate data. The project then asks
+      whether China and India grow tea under the same conditions, and maps under-used farming
+      regions that could support it.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/joydhuang/tea-ea">View the code on GitHub</a>
+      <a class="btn" href="#notebooks">Read the notebooks</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1,563</b><span>cleaned tea records from GBIF</span></div>
+      <div class="stat"><b>33</b><span>soil, climate and terrain predictors</span></div>
+      <div class="stat"><b>6</b><span>learner types searched by the EA</span></div>
+      <div class="stat"><b>0.85</b><span>AUC on East Africa, a region never seen in training</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#question">Question</a><a href="#approach">Approach</a><a href="#selection">Model selection</a>
+  <a href="#holdout">Hold-out test</a><a href="#drivers">What matters</a><a href="#countries">China vs India</a>
+  <a href="#maps">Where tea could grow</a><a href="#limits">Limitations</a><a href="#notebooks">Notebooks</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="question" class="prose">
+  <span class="num">01 · The question</span>
+  <h2>Can soil and climate tell us where tea will thrive?</h2>
+  <p>Tea is grown across a wide band of the tropics and subtropics, from the cool, seasonal hills of
+    eastern China to the hot, humid plains of Assam. Two varieties dominate: the small-leaved China type
+    (<em>var. sinensis</em>) and the large-leaved Assam type (<em>var. assamica</em>).</p>
+  <p>This project asks four questions:</p>
+  <ol>
+    <li><b>Prediction.</b> Can a location's soil and climate predict whether tea can grow there?</li>
+    <li><b>Evolutionary model selection.</b> Can an evolutionary algorithm find a better model than standard search methods?</li>
+    <li><b>Interpretation.</b> Which factors matter most, and are they the same in China and India?</li>
+    <li><b>Application.</b> Which under-used farming regions are suitable, and for which variety?</li>
+  </ol>
+</section>
+
+<section id="approach">
+  <div class="prose">
+    <span class="num">02 · Approach</span>
+    <h2>The EA doesn't predict tea. It designs the model that does.</h2>
+    <p>The evolutionary algorithm works as an automated model-selection engine. Each candidate
+      solution is a <b>genome</b> that encodes a whole modelling choice: which learning algorithm to
+      use, its hyperparameters, and which of the 33 environmental variables it may see.</p>
+  </div>
+  <div class="genome"><span>learner (6 types)</span><span>4 hyperparameter genes</span><span>33-bit feature mask</span></div>
+  <div class="prose">
+    <p><b>NSGA-II</b>, a multi-objective EA, evolves a population of these genomes toward two goals at
+      once: maximize spatially cross-validated AUC, and minimize the number of variables. The result
+      is a <em>Pareto front</em> of accurate, simple models instead of a single winner.</p>
+  </div>
+  <div class="pipeline">
+    <div class="step"><b>Data</b>GBIF tea records, WorldClim climate, SoilGrids soil, elevation</div>
+    <div class="step"><b>Clean</b>Filter bad coordinates, thin to 1 record per 5 km, sample background points</div>
+    <div class="step core"><b>Evolve</b>NSGA-II searches learner + hyperparameters + variables on spatial-CV folds</div>
+    <div class="step"><b>Explain</b>SHAP, permutation importance, EA selection frequency</div>
+    <div class="step"><b>Map</b>Suitability, variety, extrapolation (MESS) and limiting factors</div>
+  </div>
+  <div class="callout prose">
+    <p><b>Why spatial cross-validation?</b> Nearby points are near-duplicates, so ordinary random CV
+      leaks information between training and test sets. On this data, random CV reported an AUC of
+      <b>0.90</b> for the same model that scores <b>0.83</b> when whole ~100 km blocks are held out.
+      Every score on this page uses spatial blocks.</p>
+  </div>
+</section>
+
+<section id="selection">
+  <div class="prose">
+    <span class="num">03 · Model selection</span>
+    <h2>NSGA-II matches the accuracy of other search methods with fewer variables</h2>
+    <p>Each search method had the same budget of model evaluations. All of them converge to similar
+      accuracy, and gradient boosting (LightGBM) wins almost every time. NSGA-II's advantage is
+      <b>parsimony</b>: its fronts reach the same AUC with fewer variables, and the model chosen at the
+      knee of the front uses 15 of 33.</p>
+  </div>
+  <figure>
+    <img src="figures/03_pareto.png" alt="Pareto fronts of AUC against number of features for each search method" loading="lazy">
+    <figcaption>Pareto fronts of every model each method evaluated. The circled point is the chosen model:
+      the simplest NSGA-II model within 0.005 AUC of the best.</figcaption>
+  </figure>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Method</th><th>Best spatial-CV AUC</th><th>TSS</th><th>Features in best model</th></tr></thead>
+    <tbody>
+      <tr><td>GA (AUC only)</td><td>0.827 ± 0.006</td><td>0.52</td><td>26</td></tr>
+      <tr><td>Grid search (all features)</td><td>0.826 ± 0.003</td><td>0.53</td><td>33</td></tr>
+      <tr class="hl"><td>NSGA-II (this project)</td><td>0.824 ± 0.006</td><td>0.52</td><td>21.5</td></tr>
+      <tr><td>Random search</td><td>0.822 ± 0.003</td><td>0.51</td><td>24.5</td></tr>
+      <tr><td>Bayesian optimization (Optuna TPE)</td><td>0.821 ± 0.000</td><td>0.52</td><td>22</td></tr>
+      <tr><td>Default random forest</td><td>0.819</td><td>0.52</td><td>33</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note prose">Mean ± sd over 2 seeds, 60 evaluations per method, on a 3,000-row training sample (quick configuration).
+    The differences in AUC are within seed-to-seed noise; more seeds would be needed for a significance test.</p>
+</section>
+
+<section id="holdout">
+  <div class="prose">
+    <span class="num">04 · The honest test</span>
+    <h2>Predicting tea in a region the model has never seen</h2>
+    <p>After hundreds of evaluations, CV scores are optimistic. So Kenya, Rwanda, Malawi, Uganda and
+      Tanzania, all major tea producers, were removed from all training and model selection. The models
+      score <b>AUC 0.85–0.89</b> there, and the predicted suitable zones fall on the real tea-growing
+      highlands around Lake Victoria, in Rwanda, and in southern Malawi.</p>
+  </div>
+  <figure>
+    <img src="figures/06_east_africa.png" alt="Predicted tea suitability in East Africa with real tea records overlaid, and a MESS extrapolation map" loading="lazy">
+    <figcaption>Left: predicted suitability, with GBIF tea records (never used in training) as triangles.
+      Right: MESS similarity. Nearly all of East Africa lies inside the conditions seen in training, so these predictions are interpolations, not extrapolations.</figcaption>
+  </figure>
+</section>
+
+<section id="drivers">
+  <div class="prose">
+    <span class="num">05 · What matters</span>
+    <h2>Temperature first, then rainfall and acidic soil</h2>
+    <p>Three independent views agree on the main drivers: the chosen model's SHAP values, a
+      permutation test, and how often the EA kept each variable. They are <b>annual mean temperature</b>,
+      <b>minimum temperature of the coldest month</b> (frost), <b>isothermality</b>, <b>soil pH</b> and
+      <b>dry-season rainfall</b>. This matches tea agronomy: no hard frost, acidic soil, and reliable rain.
+      Permuting all temperature variables at once costs the model 0.27 AUC, compared with 0.12 for
+      precipitation and 0.11 for soil.</p>
+  </div>
+  <figure>
+    <img src="figures/04_importance.png" alt="Bar charts of SHAP importance and EA selection frequency by variable" loading="lazy">
+    <figcaption>Left: mean |SHAP| for the chosen model. Right: the share of Pareto-optimal models that kept each variable. Colours mark the variable group.</figcaption>
+  </figure>
+  <figure>
+    <img src="figures/04_shap_dependence.png" alt="SHAP dependence plots for the top variables" loading="lazy">
+    <figcaption>SHAP dependence plots: how predicted suitability changes along each of the top variables.</figcaption>
+  </figure>
+</section>
+
+<section id="countries">
+  <div class="prose">
+    <span class="num">06 · China vs India</span>
+    <h2>India's tea lives in a narrow corner of China's range</h2>
+    <p>A separate EA was run on China-only and India-only data. The cross-transfer test is the clearest result:</p>
+  </div>
+  <div class="matrix">
+    <div></div><div class="h">tested on China</div><div class="h">tested on India</div>
+    <div class="r">trained on China</div><div class="c" style="background:#2f7d4f">0.74</div><div class="c" style="background:#3f8f5f">0.73</div>
+    <div class="r">trained on India</div><div class="c" style="background:#b9b6ae">0.52</div><div class="c" style="background:#1f6b3f">0.93</div>
+  </div>
+  <div class="prose">
+    <p>A China model predicts India almost as well as it predicts China. An India model fails on China,
+      scoring no better than chance. The conditions where India's tea grows fall inside China's much
+      broader range, but not the other way around. The niche-overlap statistic agrees: Schoener's
+      <em>D</em> = 0.23, a low overlap. The two countries also weight different factors. China's models
+      lean more on temperature, the coldest-month minimum and terrain (a cooler, seasonal, hilly niche),
+      while India's lean on soil and monsoon rainfall.</p>
+  </div>
+  <div class="grid2">
+    <figure>
+      <img src="figures/05_shap_groups_cn_in.png" alt="Share of SHAP importance by variable group for China and India" loading="lazy">
+      <figcaption>Share of SHAP importance by variable group.</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/05_niche_overlap.png" alt="Niche overlap in environmental PCA space" loading="lazy">
+      <figcaption>Niche occupancy in environmental (PCA) space and the equivalency test.</figcaption>
+    </figure>
+  </div>
+  <p class="note prose">India has only about 50 usable records after cleaning, so the India-side results are indicative.</p>
+</section>
+
+<section id="maps">
+  <div class="prose">
+    <span class="num">07 · Where tea could grow</span>
+    <h2>Under-used regions with tea-suitable land</h2>
+    <p>The chosen model was projected onto 11 candidate regions with low current tea production.
+      Laos, Shan State in Myanmar and the Colombian Andes have the most suitable land inside the
+      conditions the model was trained on. For each region the maps also show the better-suited
+      variety, where predictions are extrapolations, and which variable limits suitability.</p>
+  </div>
+  <figure>
+    <img src="figures/06_region_ranking.png" alt="Bar chart of suitable area by candidate region" loading="lazy">
+    <figcaption>Approximate suitable area per region. Faded bars are suitable cells where the model extrapolates beyond its training conditions.</figcaption>
+  </figure>
+  <figure>
+    <img src="figures/06_region_myanmar.png" alt="Suitability, variety, MESS and limiting-factor maps for Shan State, Myanmar" loading="lazy">
+    <figcaption>Shan State, Myanmar: suitability, recommended variety, MESS, and the limiting factor in near-suitable cells.</figcaption>
+  </figure>
+  <div class="grid2">
+    <figure><img src="figures/06_region_colombia.png" alt="Maps for the Colombian Andes" loading="lazy"><figcaption>Colombian Andes</figcaption></figure>
+    <figure><img src="figures/06_region_ethiopia.png" alt="Maps for Ethiopia's western highlands" loading="lazy"><figcaption>Ethiopia, western highlands</figcaption></figure>
+  </div>
+</section>
+
+<section id="limits" class="prose">
+  <span class="num">08 · Limitations</span>
+  <h2>What this can and can't say</h2>
+  <ul class="limits">
+    <li><b>Regional screening, not site advice.</b> Climate is at ~9 km resolution and soil at 5 km, which misses farm-level variation.</li>
+    <li><b>Presence-only data.</b> GBIF records cluster near roads and research stations. Spatial thinning and background sampling reduce this bias but can't remove it.</li>
+    <li><b>Cultivated tea reflects people as well as the environment.</b> Where tea is grown also depends on history, markets and labour.</li>
+    <li><b>Variety labels are sparse.</b> The variety model relies on proxy labels from regions where one variety dominates, so it partly learns geography. Its maps are indicative.</li>
+    <li><b>Quick configuration.</b> These results use 2 seeds and a reduced training sample. The code supports the full run (more seeds, larger budgets).</li>
+  </ul>
+</section>
+
+<section id="notebooks">
+  <span class="num">09 · Full analysis</span>
+  <h2>Notebooks</h2>
+  <p class="prose">Every step is reproducible from the repository. These are the executed notebooks, rendered as HTML with all code and outputs.</p>
+  <div class="nbs">
+    <a class="nb" href="notebooks/01_eda.html"><b>01 · Occurrence data</b><span>Cleaning, counts, maps</span></a>
+    <a class="nb" href="notebooks/02_features.html"><b>02 · Features &amp; folds</b><span>Predictors, background points, spatial CV</span></a>
+    <a class="nb" href="notebooks/03_ea_model_selection.html"><b>03 · Model selection</b><span>NSGA-II vs baselines, hold-out</span></a>
+    <a class="nb" href="notebooks/04_interpretation.html"><b>04 · Interpretation</b><span>SHAP, permutation, EA frequency</span></a>
+    <a class="nb" href="notebooks/05_china_vs_india.html"><b>05 · China vs India</b><span>Cross-transfer, niche overlap</span></a>
+    <a class="nb" href="notebooks/06_maps.html"><b>06 · Maps</b><span>Suitability, variety, MESS</span></a>
+  </div>
+  <p class="note">Built with Python: scikit-learn, LightGBM, Optuna, SHAP, rasterio, and a from-scratch NSGA-II.
+    Data: GBIF, WorldClim 2.1, ISRIC SoilGrids 2.0, Natural Earth.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  Tea-EA · <a href="https://github.com/joydhuang/tea-ea">github.com/joydhuang/tea-ea</a> ·
+  <a href="https://joydhuang.github.io/">Back to portfolio</a>
+</div></footer>
+
+</body>
+</html>

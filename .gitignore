@@ -7,3 +7,4 @@ data/raw/
 data/processed/rasters/
 .pytest_cache/
 results/cache/
+.claude/
