@@ -1,4 +1,13 @@
-"""Project fitted models onto raster stacks for candidate regions (Plan §7)."""
+"""Project fitted models onto raster stacks for candidate regions (Plan §7).
+
+"Projecting" a model = running it on every grid cell in a region to make a map.
+For each cell we report:
+    suitability   model score 0-1 (how much the cell looks like places tea grows)
+    suitable      score >= the max-TSS threshold (yes/no)
+    mess          negative = extrapolation, treat with caution (see mess.py)
+    variety       assamica / sinensis / both / neither (from the variety model)
+    limiting      for "almost suitable" cells, the variable holding the score down
+"""
 from __future__ import annotations
 
 import numpy as np
@@ -15,8 +24,8 @@ def project_region(bbox, species: FittedModel, variety: FittedModel | None, trai
                    limiting: bool = True, max_limiting_cells: int = 1500, seed: int = 0) -> dict:
     """Suitability, binary suitability, variety recommendation, MESS and limiting factor
     for every grid cell inside bbox.  Returns a dict of 2-D arrays plus a cell table."""
-    df, shape = stack_window(bbox)
-    ok = valid_mask(df)
+    df, shape = stack_window(bbox)  # one row per cell, all features
+    ok = valid_mask(df)             # land cells with complete data
     cells = df[ok].copy()
     out = {"shape": shape, "bbox": bbox}
 
@@ -31,8 +40,10 @@ def project_region(bbox, species: FittedModel, variety: FittedModel | None, trai
     cells["mess_var"] = [species.features[i] for i in which]
 
     if variety is not None:
-        p_assam = variety.predict(cells)
+        p_assam = variety.predict(cells)  # P(assamica | environment)
         cells["p_assamica"] = p_assam
+        # np.select picks the first matching condition, like if/elif/else:
+        # unsuitable -> neither; clearly assamica (>=0.6); clearly sinensis (<=0.4); otherwise both
         cells["variety"] = np.select(
             [~cells.suitable, p_assam >= 0.6, p_assam <= 0.4],
             ["neither", "assamica", "sinensis"], default="both")
@@ -41,13 +52,14 @@ def project_region(bbox, species: FittedModel, variety: FittedModel | None, trai
         # near-suitable = within 50% of the threshold; the most negative local SHAP value
         # names the variable holding suitability down
         near = cells[(cells.suitability >= 0.5 * species.threshold)]
-        if len(near) > max_limiting_cells:
+        if len(near) > max_limiting_cells:  # SHAP is slow, so cap the number of cells
             near = near.sample(max_limiting_cells, random_state=seed)
         if len(near):
             sv = shap_for_rows(species, near, train_df, seed=seed)
             cells.loc[near.index, "limiting"] = sv.idxmin(axis=1)
             cells.loc[near.index, "limiting_shap"] = sv.min(axis=1)
 
+    # Put the per-cell values back onto the 2-D grid so they can be drawn with imshow
     for col in ["suitability", "mess"] + (["p_assamica"] if variety is not None else []):
         a = np.full(len(df), np.nan)
         a[ok] = cells[col].values
@@ -57,11 +69,17 @@ def project_region(bbox, species: FittedModel, variety: FittedModel | None, trai
 
 
 def region_summary(name: str, res: dict, cell_km2: float = 85.0) -> dict:
+    """One row of the regional ranking table in notebook 06.
+
+    cell_km2 ~ 85: a 5' cell is about 9.2 x 9.2 km near the equator (smaller further
+    from it), so areas are rough.
+    """
     c = res["cells"]
     s = {"region": name, "cells": len(c), "mean_suitability": c.suitability.mean(),
          "suitable_cells": int(c.suitable.sum()), "suitable_pct": 100 * c.suitable.mean(),
          "suitable_km2_approx": int(c.suitable.sum() * cell_km2),
          "extrapolation_pct": 100 * (c.mess < 0).mean(),
+         # the headline number: suitable AND within conditions the model has seen
          "suitable_and_reliable": int((c.suitable & (c.mess >= 0)).sum())}
     if "variety" in c:
         vc = c[c.suitable].variety.value_counts()

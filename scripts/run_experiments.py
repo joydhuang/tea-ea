@@ -4,6 +4,14 @@ Usage (defaults are the 'quick' configuration used for the results in the repo):
     python scripts/run_experiments.py --budget 300 --pop 30 --seeds 0 1 2
 Every method/seed writes results/runs/<scope>/<method>_seed<k>.parquet (one row per unique
 model evaluation) and, for the EAs, the final population as JSON.
+
+The --quick flag (budget 60, population 12, 2 seeds, 3,000-row subsample) is what
+produced the results in this repo; it takes ~15 minutes on a laptop.
+
+"Scopes" are the separate experiments:
+    global   all training data, every method       -> notebooks 03, 04, 06
+    CN / IN  China only / India only, NSGA-II      -> notebook 05
+    variety  assamica vs sinensis, NSGA-II         -> notebook 06
 """
 import argparse
 import json
@@ -27,8 +35,9 @@ METHODS = ["NSGA-II", "GA (AUC only)", "Random search", "Grid search", "Optuna T
 
 
 def save_run(out_dir, method, seed, ev, pop=None, log=None, extra=None):
+    """Save one run: every evaluation (.parquet), the final population (.json), the generation log (.csv)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"{method.replace(' ', '_').replace('(', '').replace(')', '')}_seed{seed}"
+    tag = f"{method.replace(' ', '_').replace('(', '').replace(')', '')}_seed{seed}"  # safe file name
     h = pd.DataFrame(ev.history)
     h["genome"] = h["genome"].apply(json.dumps)
     h["method"], h["seed"] = method, seed
@@ -42,12 +51,14 @@ def save_run(out_dir, method, seed, ev, pop=None, log=None, extra=None):
 
 
 def run_method(method, X, y, folds, groups, budget, pop_size, seed, n_jobs, objectives):
+    """Run one search method with a fresh Evaluator, so each method has its own budget and cache."""
     ev = Evaluator(X, y, folds, FEATURES, groups=groups, n_jobs=n_jobs, seed=seed)
     pop = log = None
     gens = 10_000  # stop on budget
     if method == "NSGA-II":
         pop, log = nsga2.run(ev, objectives, pop_size, gens, budget, seed=seed, verbose=False)
     elif method == "GA (AUC only)":
+        # same algorithm, but AUC is the only objective: shows what the 2nd objective adds
         pop, log = nsga2.run(ev, ("auc",), pop_size, gens, budget, seed=seed, verbose=False)
     elif method == "Random search":
         baselines.random_search(ev, budget, seed)
@@ -68,6 +79,8 @@ def subsample(d, n, seed=0):
 
 
 def main():
+    # argparse reads options typed after the script name, e.g. --budget 300
+    # Tutorial: https://docs.python.org/3/howto/argparse.html
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget", type=int, default=300)
     ap.add_argument("--pop", type=int, default=30)
@@ -86,7 +99,7 @@ def main():
         a.max_rows = a.max_rows or 3000
 
     df = pd.read_parquet(DATA_PROC / "dataset.parquet")
-    train = df[df.split == "train"].reset_index(drop=True)
+    train = df[df.split == "train"].reset_index(drop=True)  # East Africa is never used here
     objectives = ("auc", "n_features", "auc_gap") if a.gap else ("auc", "n_features")
 
     for scope in a.scopes:
@@ -105,6 +118,7 @@ def main():
             d = subsample(d, a.max_rows)
         X, y, folds = d[FEATURES].to_numpy(np.float32), d.y.values, d.fold.values.astype(int)
         print(f"== scope {scope}: n={len(d)} presences={int(y.sum())}")
+        # Different seeds = different random starts; repeating runs shows how much results vary
         for seed in seeds:
             for method in methods:
                 t0 = time.time()
@@ -116,6 +130,7 @@ def main():
                       f"({best['learner']}, {best['n_features']} feats) in {time.time() - t0:.0f}s",
                       flush=True)
         if scope == "global":
+            # the "no search at all" reference point
             ev = Evaluator(X, y, folds, FEATURES, groups=d.country.values, n_jobs=1)
             r = baselines.default_rf(ev)
             (out_dir / "default_rf.json").write_text(json.dumps(

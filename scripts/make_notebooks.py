@@ -1,4 +1,10 @@
-"""Generate notebooks/01..06 from the cell sources below (keeps notebooks reviewable in git)."""
+"""Generate notebooks/01..06 from the cell sources below (keeps notebooks reviewable in git).
+
+NOTE: this script produced the *first* versions of the notebooks. The notebooks in notebooks/
+have since been annotated by hand (story, concepts, resources, reflections), so they are now
+the source of truth. Running this script OVERWRITES them with the bare versions below, without
+outputs. You don't need it to use the project: just open and run the notebooks.
+"""
 from pathlib import Path
 
 import nbformat as nbf

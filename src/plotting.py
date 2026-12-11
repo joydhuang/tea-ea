@@ -1,4 +1,12 @@
-"""Shared figure style: fixed categorical order, single-hue sequential, recessive axes."""
+"""Shared figure style: fixed categorical order, single-hue sequential, recessive axes.
+
+Call plotting.use() at the top of a notebook so every figure looks consistent.
+Design choices:
+- each method / country / feature group always has the same colour, in every figure;
+- maps of a single quantity (suitability) use one colour getting darker;
+- light grey axes and grid so the data stands out.
+Matplotlib styling guide: https://matplotlib.org/stable/users/explain/customizing.html
+"""
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 
@@ -16,6 +24,7 @@ DIV_CMAP = "RdBu_r"    # diverging: two hues, neutral midpoint
 
 
 def use():
+    """Apply the project style to all later matplotlib figures (rcParams = global defaults)."""
     mpl.rcParams.update({
         "figure.dpi": 110, "savefig.dpi": 150, "savefig.bbox": "tight",
         "axes.spines.top": False, "axes.spines.right": False,
@@ -28,5 +37,6 @@ def use():
 
 
 def no_grid(ax):
+    """Turn the grid off for one axis (e.g. maps)."""
     ax.grid(False)
     return ax

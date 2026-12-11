@@ -7802,17 +7802,30 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="05-%C2%B7-China-vs-India:-are-the-important-factors-the-same?">05 · China vs India: are the important factors the same?<a class="anchor-link" href="#05-%C2%B7-China-vs-India:-are-the-important-factors-the-same?">¶</a></h1><p><strong>Plan §6.4.</strong></p>
+<h1 id="05-%C2%B7-China-vs-India:-does-tea-grow-under-the-same-conditions?">05 · China vs India: does tea grow under the same conditions?<a class="anchor-link" href="#05-%C2%B7-China-vs-India:-does-tea-grow-under-the-same-conditions?">¶</a></h1><blockquote>
+<p>📍 <strong>Where we are:</strong> step 5 of 6. The comparison question: are the important factors the same in the two biggest tea countries?</p>
+<p>🧰 <strong>Code used:</strong> <code>src/interpret/compare_countries.py</code>; China-only and India-only EA runs from <code>scripts/run_experiments.py</code></p>
+</blockquote>
+<p><strong>What this notebook does</strong></p>
 <ul>
-<li>The EA is run <strong>separately</strong> on China-only and India-only data (own background, own spatial folds);</li>
-<li>chosen features, learners and SHAP rankings are compared;</li>
-<li><strong>cross-transfer:</strong> train on one country, predict the other;</li>
-<li><strong>niche overlap</strong> in environmental (PCA) space with Schoener's <em>D</em> and an equivalency test.</li>
+<li>Runs the evolutionary algorithm (EA) <strong>separately</strong> on China-only and India-only data (own background points, own spatial folds);</li>
+<li>compares the features each search keeps, and the SHAP (SHapley Additive exPlanations) rankings;</li>
+<li><strong>cross-transfer:</strong> trains on one country and predicts the other;</li>
+<li><strong>niche overlap:</strong> compares the two countries' tea "climate space" directly with PCA (principal component analysis) and Schoener's <em>D</em>.</li>
 </ul>
-<p><strong>Hypotheses.</strong> India (Assam, largely <em>assamica</em>) — heat and humidity: high minimum temperatures,
-monsoon rainfall, low temperature seasonality, acidic alluvial soils. China (largely <em>sinensis</em>) —
-tolerates cooler, more seasonal climates; elevation and coldest-month temperature matter more;
-soil pH and organic carbon may dominate in the hilly southeast.</p>
+<p><strong>Hypotheses going in.</strong> India (Assam, mostly <em>assamica</em>): heat and humidity. High minimum
+temperatures, monsoon rain, little temperature seasonality, acidic alluvial soils. China (mostly
+<em>sinensis</em>): tolerates cooler, more seasonal climates, so elevation and coldest-month temperature
+should matter more, and soil pH and organic carbon may dominate in the hilly southeast.</p>
+<p><strong>Concepts you'll meet</strong></p>
+<ul>
+<li><em>PCA</em>: StatQuest, <a href="https://www.youtube.com/watch?v=FgakZw6K1QQ">PCA step by step</a>.</li>
+<li><em>Kernel density estimation</em> (a smooth histogram): <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html">scipy <code>gaussian_kde</code></a>.</li>
+<li><em>Niche overlap and Schoener's D</em>: <a href="https://doi.org/10.1111/j.1466-8238.2011.00698.x">Broennimann et al. 2012</a>.</li>
+<li><em>Permutation tests and Mann-Whitney U</em>: DataCamp,
+<a href="https://www.datacamp.com/courses/statistical-thinking-in-python-part-2">Statistical Thinking in Python (Part 2)</a>.</li>
+</ul>
+<p>⚠️ <strong>Sample size warning:</strong> India has only about 50 presences after cleaning (China 373). Treat India-only results as indicative.</p>
 </div>
 </div>
 </div>
@@ -7824,12 +7837,16 @@ soil pH and organic carbon may dominate in the hilly southeast.</p>
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">warnings</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Standard set-up, the same in every notebook:</span>
+<span class="c1"># 1) make the project's `src` folder importable, wherever Jupyter was started from</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"notebooks"</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
 <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+<span class="c1"># 2) hide library warnings so the outputs stay readable</span>
 <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span><span class="o">,</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span><span class="o">,</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="c1"># 3) project settings (folders, regions) and the shared plot style</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.config</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span> <span class="k">as</span> <span class="n">P</span>
 <span class="n">P</span><span class="o">.</span><span class="n">use</span><span class="p">()</span>
@@ -7854,12 +7871,14 @@ soil pH and organic carbon may dominate in the hilly southeast.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.models.spatial_cv</span><span class="w"> </span><span class="kn">import</span> <span class="n">assign_folds</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">DATA_PROC</span> <span class="o">/</span> <span class="s2">"dataset.parquet"</span><span class="p">)</span>
 <span class="n">train</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"train"</span><span class="p">]</span>
+<span class="c1"># Split the training table by country and rebuild spatial folds inside each country</span>
 <span class="n">data</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"CN"</span><span class="p">,</span> <span class="s2">"IN"</span><span class="p">]:</span>
     <span class="n">d</span> <span class="o">=</span> <span class="n">train</span><span class="p">[</span><span class="n">train</span><span class="o">.</span><span class="n">country</span> <span class="o">==</span> <span class="n">c</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">d</span><span class="p">[[</span><span class="s2">"block"</span><span class="p">,</span> <span class="s2">"fold"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">assign_folds</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
     <span class="n">data</span><span class="p">[</span><span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">d</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="p">),</span> <span class="s2">"points,"</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="s2">"presences"</span><span class="p">)</span>
+<span class="c1"># Load each country's own EA run and pick its knee model, exactly as in notebook 03</span>
 <span class="n">H</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">R</span><span class="o">.</span><span class="n">load_histories</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="p">}</span>
 <span class="n">final</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">R</span><span class="o">.</span><span class="n">choose_final</span><span class="p">(</span><span class="n">H</span><span class="p">[</span><span class="n">c</span><span class="p">])</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="p">}</span>
 <span class="n">genomes</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="n">R</span><span class="o">.</span><span class="n">genome_of</span><span class="p">(</span><span class="n">final</span><span class="p">[</span><span class="n">c</span><span class="p">])</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="p">}</span>
@@ -7960,7 +7979,9 @@ IN 300 points, 50 presences
 <div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">freq</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">c</span><span class="p">:</span> <span class="n">ea_importance</span><span class="o">.</span><span class="n">top_models_frequency</span><span class="p">(</span><span class="n">H</span><span class="p">[</span><span class="n">c</span><span class="p">],</span> <span class="n">FEATURES</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="p">})</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Among each country's near-best models (within 0.01 AUC), how often is each feature used?</span>
+<span class="c1"># Negative difference = China's search used it more; positive = India's did.</span>
+<span class="n">freq</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">c</span><span class="p">:</span> <span class="n">ea_importance</span><span class="o">.</span><span class="n">top_models_frequency</span><span class="p">(</span><span class="n">H</span><span class="p">[</span><span class="n">c</span><span class="p">],</span> <span class="n">FEATURES</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="p">})</span>
 <span class="n">freq</span><span class="p">[</span><span class="s2">"diff (IN − CN)"</span><span class="p">]</span> <span class="o">=</span> <span class="n">freq</span><span class="o">.</span><span class="n">IN</span> <span class="o">-</span> <span class="n">freq</span><span class="o">.</span><span class="n">CN</span>
 <span class="n">freq</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="o">=</span> <span class="n">freq</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">GROUP_OF</span><span class="p">)</span>
 <span class="n">freq</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"diff (IN − CN)"</span><span class="p">)</span>
@@ -8294,11 +8315,13 @@ IN 300 points, 50 presences
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">shap_rank</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="n">fms</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="c1"># Fit each country's chosen model on that country's data and compute SHAP importance</span>
 <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
     <span class="n">fms</span><span class="p">[</span><span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">FittedModel</span><span class="p">(</span><span class="n">genomes</span><span class="p">[</span><span class="n">c</span><span class="p">],</span> <span class="n">FEATURES</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">d</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
     <span class="n">sv</span> <span class="o">=</span> <span class="n">shap_analysis</span><span class="o">.</span><span class="n">shap_values</span><span class="p">(</span><span class="n">fms</span><span class="p">[</span><span class="n">c</span><span class="p">],</span> <span class="n">d</span><span class="p">,</span> <span class="n">n_explain</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
     <span class="n">shap_rank</span><span class="p">[</span><span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="n">shap_analysis</span><span class="o">.</span><span class="n">global_importance</span><span class="p">(</span><span class="n">sv</span><span class="p">)</span>
 <span class="c1"># group-level share of SHAP importance</span>
+<span class="c1"># group-level view: what share of total |SHAP| goes to each variable group</span>
 <span class="n">grp</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">c</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">GROUP_OF</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">s</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">shap_rank</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
 <span class="n">display</span><span class="p">(</span><span class="n">grp</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
 <span class="n">CC</span><span class="o">.</span><span class="n">compare_rankings</span><span class="p">(</span><span class="n">shap_rank</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
@@ -8662,7 +8685,8 @@ IN 300 points, 50 presences
 <div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">CT</span> <span class="o">=</span> <span class="n">CC</span><span class="o">.</span><span class="n">cross_transfer</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">FEATURES</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Rows = trained on, columns = tested on. The diagonal uses spatial CV within the country.</span>
+<span class="n">CT</span> <span class="o">=</span> <span class="n">CC</span><span class="o">.</span><span class="n">cross_transfer</span><span class="p">(</span><span class="n">genomes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">FEATURES</span><span class="p">)</span>
 <span class="n">CT</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"trained on </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">CT</span><span class="o">.</span><span class="n">index</span><span class="p">];</span> <span class="n">CT</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"tested on </span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">CT</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
 <span class="n">CT</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">RESULTS</span> <span class="o">/</span> <span class="s2">"cross_transfer.csv"</span><span class="p">);</span> <span class="n">CT</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
@@ -8749,7 +8773,9 @@ diagonal to the off-diagonal means tea in the two countries occupies different c
 <div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">env_feats</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FEATURES</span> <span class="k">if</span> <span class="n">f</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ph_dev5"</span><span class="p">,</span> <span class="s2">"rain_deficit"</span><span class="p">)]</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Use the raw environmental variables (not the two derived ones) to describe 'climate space'</span>
+<span class="n">env_feats</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FEATURES</span> <span class="k">if</span> <span class="n">f</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ph_dev5"</span><span class="p">,</span> <span class="s2">"rain_deficit"</span><span class="p">)]</span>
+<span class="c1"># n_perm=30 shuffles for the equivalency test (more = more precise p-value, but slower)</span>
 <span class="n">NO</span> <span class="o">=</span> <span class="n">CC</span><span class="o">.</span><span class="n">niche_overlap</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">env_feats</span><span class="p">,</span> <span class="s2">"CN"</span><span class="p">,</span> <span class="s2">"IN"</span><span class="p">,</span> <span class="n">n_perm</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Schoener's D = </span><span class="si">{</span><span class="n">NO</span><span class="p">[</span><span class="s1">'D'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">; niche-equivalency p = </span><span class="si">{</span><span class="n">NO</span><span class="p">[</span><span class="s1">'p_equivalency'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
       <span class="sa">f</span><span class="s2">"(PC1 </span><span class="si">{</span><span class="n">NO</span><span class="p">[</span><span class="s1">'explained'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">, PC2 </span><span class="si">{</span><span class="n">NO</span><span class="p">[</span><span class="s1">'explained'</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2"> of variance)"</span><span class="p">)</span>
@@ -8853,6 +8879,8 @@ diagonal to the off-diagonal means tea in the two countries occupies different c
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mf">4.2</span><span class="p">))</span>
 <span class="n">ext</span> <span class="o">=</span> <span class="p">[</span><span class="n">NO</span><span class="p">[</span><span class="s2">"gx"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">NO</span><span class="p">[</span><span class="s2">"gx"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="n">NO</span><span class="p">[</span><span class="s2">"gy"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">NO</span><span class="p">[</span><span class="s2">"gy"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()]</span>
+<span class="c1"># Left two panels: where each country's tea sits in PCA climate space (dark = more tea),</span>
+<span class="c1"># with the outline of conditions available in that country. Right: the permutation test.</span>
 <span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"z_a"</span><span class="p">,</span> <span class="s2">"env_a"</span><span class="p">,</span> <span class="s2">"CN"</span><span class="p">,</span> <span class="s2">"China"</span><span class="p">),</span> <span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"z_b"</span><span class="p">,</span> <span class="s2">"env_b"</span><span class="p">,</span> <span class="s2">"IN"</span><span class="p">,</span> <span class="s2">"India"</span><span class="p">)]:</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">NO</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">origin</span><span class="o">=</span><span class="s2">"lower"</span><span class="p">,</span> <span class="n">extent</span><span class="o">=</span><span class="n">ext</span><span class="p">,</span> <span class="n">aspect</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s2">"Greys"</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">contour</span><span class="p">(</span><span class="n">NO</span><span class="p">[</span><span class="s2">"gx"</span><span class="p">],</span> <span class="n">NO</span><span class="p">[</span><span class="s2">"gy"</span><span class="p">],</span> <span class="n">NO</span><span class="p">[</span><span class="n">env</span><span class="p">],</span> <span class="n">levels</span><span class="o">=</span><span class="p">[</span><span class="mf">0.05</span><span class="p">],</span> <span class="n">colors</span><span class="o">=</span><span class="n">P</span><span class="o">.</span><span class="n">INK2</span><span class="p">,</span> <span class="n">linewidths</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -8901,6 +8929,7 @@ diagonal to the off-diagonal means tea in the two countries occupies different c
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">vars_</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"bio1"</span><span class="p">,</span> <span class="s2">"bio6"</span><span class="p">,</span> <span class="s2">"bio4"</span><span class="p">,</span> <span class="s2">"bio12"</span><span class="p">,</span> <span class="s2">"bio15"</span><span class="p">,</span> <span class="s2">"bio17"</span><span class="p">,</span> <span class="s2">"elev"</span><span class="p">,</span> <span class="s2">"soil_ph"</span><span class="p">,</span> <span class="s2">"soil_soc"</span><span class="p">,</span> <span class="s2">"frost_months"</span><span class="p">]</span>
 <span class="n">pres</span> <span class="o">=</span> <span class="n">train</span><span class="p">[(</span><span class="n">train</span><span class="o">.</span><span class="n">y</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">train</span><span class="o">.</span><span class="n">country</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="s2">"CN"</span><span class="p">,</span> <span class="s2">"IN"</span><span class="p">])]</span>
+<span class="c1"># Median conditions at tea records in each country, with a Mann-Whitney U test per variable</span>
 <span class="n">tab</span> <span class="o">=</span> <span class="n">pres</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"country"</span><span class="p">)[</span><span class="n">vars_</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">()</span><span class="o">.</span><span class="n">T</span>
 <span class="n">tab</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="p">[</span><span class="n">LABELS</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vars_</span><span class="p">]</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">mannwhitneyu</span>
@@ -9006,6 +9035,34 @@ diagonal to the off-diagonal means tea in the two countries occupies different c
 </table>
 </div>
 </div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e2b4fc22">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="%F0%9F%92%AD-Reflection:-India's-tea-climate-sits-inside-China's,-not-the-other-way-round">💭 Reflection: India's tea climate sits inside China's, not the other way round<a class="anchor-link" href="#%F0%9F%92%AD-Reflection:-India's-tea-climate-sits-inside-China's,-not-the-other-way-round">¶</a></h2><ul>
+<li><strong>The asymmetry is the headline.</strong> A model trained on China predicts India well (AUC <strong>0.73</strong>,
+close to China's own 0.74). A model trained on India predicts China at <strong>0.52</strong>, barely better
+than a coin flip. China's tea spans a wide range of climates; India's records occupy a narrower,
+warmer and wetter slice that China's model has already seen. India's model has never seen a
+Chinese winter.</li>
+<li><strong>The hypotheses mostly held.</strong> At Indian tea records the coldest month is far warmer
+(median 9.7 °C vs 2.4 °C), annual rain is much higher (2,449 vs 1,417 mm) and temperature
+seasonality is lower. China's search kept elevation, slope and winter temperature far more often.</li>
+<li><strong>Overlap is low but not "significantly different".</strong> Schoener's D = <strong>0.23</strong> (0 = no overlap,
+1 = identical), but the equivalency test gives p = 0.16, so I can't claim the niches differ. With
+about 50 Indian points the test has little power.</li>
+<li><strong>The India model looks "best" (AUC 0.93) for a bad reason</strong>: a few clustered records are easy
+to separate from background. The cross-transfer result is the more honest test.</li>
+<li><strong>Class connection.</strong> Same algorithm, same code, different data → different "important"
+features. That is a reminder from our discussions that a search result describes the data it
+was given. Running the EA per country was a cheap way to ask a scientific question with it.</li>
+</ul>
 </div>
 </div>
 </div>

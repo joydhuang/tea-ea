@@ -7802,12 +7802,32 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="02-%C2%B7-Predictors,-pseudo-absences-and-spatial-CV-folds">02 · Predictors, pseudo-absences and spatial CV folds<a class="anchor-link" href="#02-%C2%B7-Predictors,-pseudo-absences-and-spatial-CV-folds">¶</a></h1><p><strong>Plan §4, Phases 2–3.</strong> 33 candidate predictors per point: WorldClim BIO1–19, nine SoilGrids
-properties (0–30 cm depth-weighted mean), elevation, slope, months with frost and two
-agronomy-derived features (|pH − 5| and rain deficit below 1,200 mm). Background points are
-sampled in the same countries at 5× the presences, 10–300 km from any presence. Spatial
-CV uses 1° (~100 km) blocks assigned to 5 folds. East Africa (Kenya, Rwanda, Malawi, Uganda,
-Tanzania) is held out entirely.</p>
+<h1 id="02-%C2%B7-From-maps-to-a-table:-predictors,-background-points-and-spatial-folds">02 · From maps to a table: predictors, background points and spatial folds<a class="anchor-link" href="#02-%C2%B7-From-maps-to-a-table:-predictors,-background-points-and-spatial-folds">¶</a></h1><blockquote>
+<p>📍 <strong>Where we are:</strong> step 2 of 6. We turn map layers into a table with one row per point and 33 candidate predictor columns, then decide how to test models fairly.</p>
+<p>🧰 <strong>Code used:</strong> <code>src/features/engineer.py</code>, <code>src/features/background.py</code>, <code>src/models/spatial_cv.py</code></p>
+</blockquote>
+<p><strong>What this notebook does</strong></p>
+<ol>
+<li>Lists the <strong>33 candidate predictors</strong>: WorldClim BIO1–19 (the 19 <em>bioclimatic</em> climate variables), nine SoilGrids properties
+(0–30 cm average), elevation, slope, frost months, plus two I built from tea-growing rules of thumb:
+|pH − 5| (tea likes acidic soil) and rain deficit below 1,200 mm/year.</li>
+<li>Adds <strong>background points</strong>: tea records only say where tea <em>is</em>, so we sample 5× as many random
+points 10–300 km away from any record, in the same countries, to stand for "not known to have tea".</li>
+<li>Checks <strong>collinearity</strong>: many climate variables say nearly the same thing (measured with correlation
+and the variance inflation factor, VIF).</li>
+<li>Builds <strong>spatial cross-validation (CV) folds</strong>: 1° (~100 km) blocks, each kept whole in one of 5 folds.</li>
+<li>Shows <strong>why that matters</strong>: random vs spatial CV on the same model.</li>
+</ol>
+<p>East Africa (Kenya, Rwanda, Malawi, Uganda, Tanzania) is held out entirely.</p>
+<p><strong>Concepts you'll meet</strong></p>
+<ul>
+<li><em>Bioclimatic variables</em>: <a href="https://www.worldclim.org/data/bioclim.html">WorldClim's list</a>.</li>
+<li><em>Correlation and VIF</em>: <a href="https://www.statology.org/how-to-calculate-vif-in-python/">Statology on VIF</a>.</li>
+<li><em>Cross-validation</em>: StatQuest, <a href="https://www.youtube.com/watch?v=fSytzGwwBVw">Cross Validation</a>;
+<em>why spatial</em>: <a href="https://doi.org/10.1111/ecog.02881">Roberts et al. 2017</a> and the
+<a href="https://doi.org/10.1111/2041-210X.13107">blockCV paper</a>.</li>
+<li><em>Background / pseudo-absence points</em>: <a href="https://doi.org/10.1111/j.2041-210X.2011.00172.x">Barbet-Massin et al. 2012</a>.</li>
+</ul>
 </div>
 </div>
 </div>
@@ -7819,12 +7839,16 @@ Tanzania) is held out entirely.</p>
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">warnings</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Standard set-up, the same in every notebook:</span>
+<span class="c1"># 1) make the project's `src` folder importable, wherever Jupyter was started from</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="n">ROOT</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"notebooks"</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
 <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">ROOT</span><span class="p">))</span>
+<span class="c1"># 2) hide library warnings so the outputs stay readable</span>
 <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span><span class="o">,</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span><span class="o">,</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="c1"># 3) project settings (folders, regions) and the shared plot style</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.config</span><span class="w"> </span><span class="kn">import</span> <span class="o">*</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src</span><span class="w"> </span><span class="kn">import</span> <span class="n">plotting</span> <span class="k">as</span> <span class="n">P</span>
 <span class="n">P</span><span class="o">.</span><span class="n">use</span><span class="p">()</span>
@@ -7844,8 +7868,10 @@ Tanzania) is held out entirely.</p>
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">src.features.engineer</span><span class="w"> </span><span class="kn">import</span> <span class="n">FEATURES</span><span class="p">,</span> <span class="n">LABELS</span><span class="p">,</span> <span class="n">GROUP_OF</span><span class="p">,</span> <span class="n">collinearity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.mapping.variety_map</span><span class="w"> </span><span class="kn">import</span> <span class="n">draw_borders</span>
+<span class="c1"># The modelling table built by scripts/build_data.py: one row per point, y = 1 tea / 0 background</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">DATA_PROC</span> <span class="o">/</span> <span class="s2">"dataset.parquet"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">])</span><span class="o">.</span><span class="n">size</span><span class="p">()</span><span class="o">.</span><span class="n">unstack</span><span class="p">()</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="mi">0</span><span class="p">:</span> <span class="s2">"background"</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="s2">"presence"</span><span class="p">}))</span>
+<span class="c1"># The 33 candidate features, their readable names and their group</span>
 <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">LABELS</span><span class="p">,</span> <span class="s2">"group"</span><span class="p">:</span> <span class="n">GROUP_OF</span><span class="p">})</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">FEATURES</span><span class="p">]</span>
 </pre></div>
 </div>
@@ -8084,9 +8110,12 @@ train          8503      1541
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">tr</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"train"</span><span class="p">]</span>
+<span class="c1"># For a few key variables, overlay the distributions of presences (green) and background (grey).</span>
+<span class="c1"># Where the two histograms differ, that variable helps tell tea places from non-tea places.</span>
 <span class="n">key</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"bio1"</span><span class="p">,</span> <span class="s2">"bio6"</span><span class="p">,</span> <span class="s2">"bio12"</span><span class="p">,</span> <span class="s2">"bio15"</span><span class="p">,</span> <span class="s2">"frost_months"</span><span class="p">,</span> <span class="s2">"soil_ph"</span><span class="p">,</span> <span class="s2">"soil_soc"</span><span class="p">,</span> <span class="s2">"elev"</span><span class="p">]</span>
 <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">13</span><span class="p">,</span> <span class="mf">5.5</span><span class="p">))</span>
 <span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axes</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">key</span><span class="p">):</span>
+    <span class="c1"># clip the x-axis to the middle 99% so a few extreme values don't squash the plot</span>
     <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[</span><span class="n">f</span><span class="p">]</span><span class="o">.</span><span class="n">quantile</span><span class="p">([</span><span class="mf">0.005</span><span class="p">,</span> <span class="mf">0.995</span><span class="p">])</span>
     <span class="n">bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">tr</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">tr</span><span class="o">.</span><span class="n">y</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">f</span><span class="p">],</span> <span class="n">bins</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">P</span><span class="o">.</span><span class="n">INK2</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.45</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"background"</span><span class="p">)</span>
@@ -8130,7 +8159,9 @@ train          8503      1541
 <div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">pairs</span><span class="p">,</span> <span class="n">vif</span> <span class="o">=</span> <span class="n">collinearity</span><span class="p">(</span><span class="n">tr</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Pairs of features with |correlation| &gt; 0.8, and each feature's variance inflation factor.</span>
+<span class="c1"># We only REPORT these: rather than deleting features by hand, the EA decides what to keep.</span>
+<span class="n">pairs</span><span class="p">,</span> <span class="n">vif</span> <span class="o">=</span> <span class="n">collinearity</span><span class="p">(</span><span class="n">tr</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span><span class="si">}</span><span class="s2"> pairs with |r| &gt; 0.8"</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">pairs</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">15</span><span class="p">))</span>
 <span class="n">vif</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">to_frame</span><span class="p">(</span><span class="s2">"VIF"</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
@@ -8357,7 +8388,8 @@ train          8503      1541
 <div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">C</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[</span><span class="n">FEATURES</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">()</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Correlation heatmap: red = move together, blue = move in opposite directions</span>
+<span class="n">C</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[</span><span class="n">FEATURES</span><span class="p">]</span><span class="o">.</span><span class="n">corr</span><span class="p">()</span>
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
 <span class="n">im</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">C</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="n">P</span><span class="o">.</span><span class="n">DIV_CMAP</span><span class="p">,</span> <span class="n">vmin</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">FEATURES</span><span class="p">)),</span> <span class="n">FEATURES</span><span class="p">,</span> <span class="n">rotation</span><span class="o">=</span><span class="mi">90</span><span class="p">);</span> <span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">FEATURES</span><span class="p">)),</span> <span class="n">FEATURES</span><span class="p">)</span>
@@ -8402,6 +8434,8 @@ train          8503      1541
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
 <span class="n">draw_borders</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">145</span><span class="p">,</span> <span class="mi">50</span><span class="p">),</span> <span class="n">lw</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"0.6"</span><span class="p">)</span>
+<span class="c1"># Colour each training point by its fold. Whole ~100 km blocks share a colour,</span>
+<span class="c1"># so a test fold is never right next to the training data that would give away the answer.</span>
 <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
     <span class="n">d</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[</span><span class="n">tr</span><span class="o">.</span><span class="n">fold</span> <span class="o">==</span> <span class="n">k</span><span class="p">]</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">lon</span><span class="p">,</span> <span class="n">d</span><span class="o">.</span><span class="n">lat</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">P</span><span class="o">.</span><span class="n">SERIES</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"fold </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2"> pres / </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
@@ -8498,10 +8532,13 @@ train          8503      1541
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.ea.fitness</span><span class="w"> </span><span class="kn">import</span> <span class="n">cv_predict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">src.models.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">LEARNERS</span>
 <span class="n">X</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">tr</span><span class="p">[</span><span class="n">FEATURES</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">tr</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">values</span>
+<span class="c1"># One fixed random forest (genes chosen by hand) so the ONLY thing that changes is how we split</span>
 <span class="n">rf</span><span class="p">,</span> <span class="n">hp</span> <span class="o">=</span> <span class="n">LEARNERS</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"random_forest"</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.15</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">])</span>
+<span class="c1"># Ordinary random 5-fold CV (stratified = each fold keeps the same share of presences)</span>
 <span class="n">rand_folds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">),</span> <span class="nb">int</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">te</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">StratifiedKFold</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">)):</span>
     <span class="n">rand_folds</span><span class="p">[</span><span class="n">te</span><span class="p">]</span> <span class="o">=</span> <span class="n">k</span>
+<span class="c1"># Same model, scored with random folds and then with spatial folds</span>
 <span class="n">_</span><span class="p">,</span> <span class="n">a_rand</span> <span class="o">=</span> <span class="n">cv_predict</span><span class="p">(</span><span class="n">rf</span><span class="p">,</span> <span class="n">hp</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">rand_folds</span><span class="p">)</span>
 <span class="n">_</span><span class="p">,</span> <span class="n">a_spat</span> <span class="o">=</span> <span class="n">cv_predict</span><span class="p">(</span><span class="n">rf</span><span class="p">,</span> <span class="n">hp</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">tr</span><span class="o">.</span><span class="n">fold</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
 <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"random CV AUC"</span><span class="p">:</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">a_rand</span><span class="p">)],</span> <span class="s2">"spatial CV AUC"</span><span class="p">:</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">a_spat</span><span class="p">)]})</span>
@@ -8549,6 +8586,28 @@ train          8503      1541
 </table>
 </div>
 </div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=00bd0dd1">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="%F0%9F%92%AD-Reflection:-the-most-important-number-in-this-notebook">💭 Reflection: the most important number in this notebook<a class="anchor-link" href="#%F0%9F%92%AD-Reflection:-the-most-important-number-in-this-notebook">¶</a></h2><p><strong>Random CV said AUC 0.899; spatial CV said 0.833</strong> for exactly the same model. Random CV puts a
+tea farm in the test set while its neighbour 3 km away sits in the training set, so the test is
+partly a memory check. That 0.07 gap is the difference between "works where we already know tea
+grows" and "works somewhere new", and <em>somewhere new</em> is the whole point of the project. Every
+score from here on is spatial.</p>
+<p><strong>Connection to the optimisation work in class.</strong> In our earlier optimisation demos (gradient ascent
+and random restarts on a 3-D landscape) the objective function was given to us. Here we had to
+<em>build</em> the objective (spatial-CV AUC), and this notebook shows that building it carelessly would
+send the optimiser chasing the wrong peak. An EA will happily overfit a leaky fitness function.</p>
+<p><strong>Collinearity.</strong> Many temperature variables are almost copies of each other. I left them all in
+and let the EA choose, which means "which single variable matters most?" has no clean answer.
+Notebook 04 therefore also looks at <em>groups</em> of variables.</p>
 </div>
 </div>
 </div>
