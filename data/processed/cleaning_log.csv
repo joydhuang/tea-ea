@@ -1,0 +1,10 @@
+step,n_records
+raw,4767
+drop fossil/living specimens,4750
+coord uncertainty < 5 km (or unknown),4405
+year >= 1900 (or unknown),4399
+drop GBIF coordinate issues,4309
+drop within 5 km of country centroid,4296
+on land with climate + soil data,4205
+deduplicate coordinates,2334
+spatial thinning (5 km cells),1585

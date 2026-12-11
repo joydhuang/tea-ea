@@ -1,0 +1,14 @@
+{
+  "auc": 0.8186223471114105,
+  "auc_sd": 0.03538641981145473,
+  "auc_pooled": 0.8269975555555555,
+  "tss": 0.522,
+  "auc_CN": 0.7696820398212109,
+  "auc_IN": 0.9269695227142035,
+  "seconds": 5.5546436999575235,
+  "n_features": 33,
+  "learner": "random_forest",
+  "key": "random_forest|max_depth=None,max_features=0.17,min_samples_leaf=1,n_estimators=100|111111111111111111111111111111111",
+  "eval": 1,
+  "auc_gap": 0.15728748289299266
+}

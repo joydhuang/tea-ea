@@ -1,0 +1,20 @@
+== scope global: n=3000 presences=1500
+  NSGA-II         seed 0: 60 evals, best AUC 0.8283 (lightgbm, 19 feats) in 62s
+  GA (AUC only)   seed 0: 60 evals, best AUC 0.8320 (lightgbm, 23 feats) in 69s
+  Random search   seed 0: 60 evals, best AUC 0.8237 (lightgbm, 31 feats) in 57s
+  Grid search     seed 0: 60 evals, best AUC 0.8277 (lightgbm, 33 feats) in 198s
+  Optuna TPE      seed 0: 60 evals, best AUC 0.8215 (lightgbm, 24 feats) in 4797s
+  NSGA-II         seed 1: 60 evals, best AUC 0.8197 (lightgbm, 24 feats) in 155s
+  GA (AUC only)   seed 1: 60 evals, best AUC 0.8228 (lightgbm, 29 feats) in 171s
+  Random search   seed 1: 60 evals, best AUC 0.8201 (lightgbm, 18 feats) in 75s
+  Grid search     seed 1: 60 evals, best AUC 0.8234 (random_forest, 33 feats) in 250s
+  Optuna TPE      seed 1: 60 evals, best AUC 0.8214 (random_forest, 20 feats) in 189s
+  Default RF (all features): AUC 0.8186
+== scope CN: n=2236 presences=373
+  NSGA-II         seed 0: 60 evals, best AUC 0.7483 (lightgbm, 25 feats) in 37s
+  NSGA-II         seed 1: 60 evals, best AUC 0.7405 (lightgbm, 25 feats) in 63s
+== scope IN: n=300 presences=50
+  NSGA-II         seed 0: 60 evals, best AUC 0.9320 (lightgbm, 11 feats) in 3s
+  NSGA-II         seed 1: 60 evals, best AUC 0.9220 (lightgbm, 17 feats) in 14s
+== scope variety: n=704 presences=85
+  NSGA-II         seed 0: 60 evals, best AUC 0.9965 (svm_rbf, 15 feats) in 4s
